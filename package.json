@@ -1,0 +1,11 @@
+{
+  "name": "website-screenshots-report",
+  "version": "0.1.0",
+  "description": "Desktop, tablet and mobile website screenshots, plus one PDF report.",
+  "type": "module",
+  "main": "src/main.js",
+  "private": true,
+  "engines": { "node": ">=22.15.0" },
+  "scripts": { "start": "node src/main.js", "test": "node --test --test-concurrency=1 test/*.test.js" },
+  "dependencies": { "apify": "4.0.0", "pdf-lib": "1.17.1", "playwright": "1.66.1" }
+}

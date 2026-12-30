@@ -1,0 +1,15 @@
+{
+  "actorSpecification": 1,
+  "name": "website-screenshots-report",
+  "title": "Website Screenshots: Desktop + Mobile, with PDF Report",
+  "description": "Take full-page screenshots of any list of web pages on desktop, tablet and mobile, and get them all in one PDF report.",
+  "version": "0.1",
+  "buildTag": "latest",
+  "input": "./input_schema.json",
+  "output": "./output_schema.json",
+  "storages": { "dataset": "./dataset_schema.json" },
+  "dockerfile": "../Dockerfile",
+  "readme": "../README.md",
+  "minMemoryMbytes": 1024,
+  "maxMemoryMbytes": 4096
+}

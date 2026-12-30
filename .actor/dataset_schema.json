@@ -1,0 +1,130 @@
+{
+  "actorSpecification": 1,
+  "fields": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "url": {
+        "type": "string",
+        "description": "Page address from the input",
+        "example": "https://example.com/"
+      },
+      "device": {
+        "type": "string",
+        "description": "desktop, tablet or mobile",
+        "nullable": true,
+        "example": "mobile"
+      },
+      "ok": {
+        "type": "boolean",
+        "description": "True when the screenshot was taken"
+      },
+      "screenshotUrl": {
+        "type": "string",
+        "description": "Link to the image file",
+        "nullable": true
+      },
+      "title": {
+        "type": "string",
+        "description": "Page title",
+        "nullable": true
+      },
+      "finalUrl": {
+        "type": "string",
+        "description": "Address after redirects",
+        "nullable": true
+      },
+      "statusCode": {
+        "type": "integer",
+        "description": "HTTP status of the page",
+        "nullable": true
+      },
+      "width": {
+        "type": "integer",
+        "description": "Image width in pixels",
+        "nullable": true
+      },
+      "height": {
+        "type": "integer",
+        "description": "Image height in pixels",
+        "nullable": true
+      },
+      "truncated": {
+        "type": "boolean",
+        "description": "True when a very long page was cut",
+        "nullable": true
+      },
+      "format": {
+        "type": "string",
+        "description": "jpeg or png",
+        "nullable": true
+      },
+      "sizeBytes": {
+        "type": "integer",
+        "description": "Image file size",
+        "nullable": true
+      },
+      "key": {
+        "type": "string",
+        "description": "File name in the key-value store",
+        "nullable": true
+      },
+      "capturedAt": {
+        "type": "string",
+        "description": "Time of capture, UTC",
+        "nullable": true
+      },
+      "error": {
+        "type": "string",
+        "description": "Why the page failed",
+        "nullable": true
+      }
+    },
+    "required": [
+      "url",
+      "ok"
+    ],
+    "additionalProperties": true
+  },
+  "views": {
+    "overview": {
+      "title": "Screenshots",
+      "transformation": {
+        "fields": [
+          "screenshotUrl",
+          "url",
+          "device",
+          "ok",
+          "title",
+          "error"
+        ]
+      },
+      "display": {
+        "component": "table",
+        "properties": {
+          "screenshotUrl": {
+            "label": "Screenshot",
+            "format": "image"
+          },
+          "url": {
+            "label": "Page",
+            "format": "link"
+          },
+          "device": {
+            "label": "Device"
+          },
+          "ok": {
+            "label": "OK",
+            "format": "boolean"
+          },
+          "title": {
+            "label": "Title"
+          },
+          "error": {
+            "label": "Error"
+          }
+        }
+      }
+    }
+  }
+}

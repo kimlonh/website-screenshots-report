@@ -1,0 +1,16 @@
+{
+  "title": "Website screenshots",
+  "type": "object",
+  "schemaVersion": 1,
+  "properties": {
+    "urls": { "title": "Web pages", "type": "array", "description": "Public web pages to capture, one per line.", "editor": "stringList", "items": { "type": "string" }, "minItems": 1, "maxItems": 1000, "prefill": ["https://example.com"] },
+    "devices": { "title": "Devices", "type": "array", "description": "Each page is captured once per device.", "editor": "select", "uniqueItems": true, "items": { "type": "string", "enum": ["desktop", "tablet", "mobile"], "enumTitles": ["Desktop (1440 px)", "Tablet (820 px)", "Mobile (390 px)"] }, "default": ["desktop", "mobile"] },
+    "fullPage": { "title": "Full page", "type": "boolean", "description": "Capture the whole page, not only the first screen.", "default": true },
+    "createPdfReport": { "title": "PDF report", "type": "boolean", "description": "Also save the screenshots (up to 100) in one PDF file.", "default": true },
+    "hideCookieBanners": { "title": "Hide cookie banners", "type": "boolean", "description": "Hide common cookie banners in the image. No button is clicked.", "default": true },
+    "format": { "title": "Image format", "type": "string", "description": "JPEG files are smaller. PNG is lossless.", "editor": "select", "enum": ["jpeg", "png"], "default": "jpeg" },
+    "waitMs": { "title": "Extra wait (ms)", "type": "integer", "description": "Wait this long after the page has loaded.", "minimum": 0, "maximum": 20000, "default": 0 },
+    "timeoutSecs": { "title": "Page timeout (seconds)", "type": "integer", "description": "Give up on a page after this long.", "minimum": 5, "maximum": 120, "default": 45 }
+  },
+  "required": ["urls"]
+}

@@ -1,0 +1,8 @@
+{
+  "actorOutputSchemaVersion": 1,
+  "title": "Output",
+  "properties": {
+    "screenshots": { "type": "string", "title": "Screenshots", "template": "{{links.apiDefaultDatasetUrl}}/items" },
+    "report": { "type": "string", "title": "PDF report", "template": "{{links.apiDefaultKeyValueStoreUrl}}/records/REPORT.pdf" }
+  }
+}
