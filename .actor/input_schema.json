@@ -9,8 +9,8 @@
     "createPdfReport": { "title": "PDF report", "type": "boolean", "description": "Also save the screenshots (up to 100) in one PDF file.", "default": true },
     "hideCookieBanners": { "title": "Hide cookie banners", "type": "boolean", "description": "Hide common cookie banners in the image. No button is clicked.", "default": true },
     "format": { "title": "Image format", "type": "string", "description": "JPEG files are smaller. PNG is lossless.", "editor": "select", "enum": ["jpeg", "png"], "default": "jpeg" },
-    "waitMs": { "title": "Extra wait (ms)", "type": "integer", "description": "Wait this long after the page has loaded.", "minimum": 0, "maximum": 20000, "default": 0 },
-    "timeoutSecs": { "title": "Page timeout (seconds)", "type": "integer", "description": "Give up on a page after this long.", "minimum": 5, "maximum": 120, "default": 45 }
+    "waitMs": { "title": "Extra wait (ms)", "type": "integer", "description": "Wait this long after the page has loaded.", "minimum": 0, "maximum": 10000, "default": 0 },
+    "timeoutSecs": { "title": "Time limit per screenshot (seconds)", "type": "integer", "description": "Give up on a screenshot after this long, whatever the page is doing.", "minimum": 10, "maximum": 30, "default": 30 }
   },
   "required": ["urls"]
 }

@@ -38,6 +38,7 @@ test.before(async () => {
         if (req.url === '/i.svg') { res.setHeader('content-type', 'image/svg+xml'); return res.end('<svg xmlns="http://www.w3.org/2000/svg"><rect width="200" height="100" fill="green"/></svg>'); }
         if (req.url === '/missing') { res.statusCode = 404; return res.end('no'); }
         if (req.url === '/long') { res.setHeader('content-type', 'text/html'); return res.end('<body style="margin:0;height:40000px;background:#eee">long'); }
+        if (req.url === '/busy') { res.setHeader('content-type', 'text/html'); return res.end('<p>busy<script>setTimeout(() => { for (;;); }, 200)</script>'); }
         res.setHeader('content-type', 'text/html; charset=utf-8');
         return res.end(HTML);
     });
@@ -91,4 +92,13 @@ test('stops when the spending limit is reached', async () => {
     });
     assert.equal(r.code, 0, r.out);
     assert.equal(r.rows.filter((x) => x.ok).length, 2, r.out);
+});
+
+test('a page that blocks the browser hits the time limit and the next page still works', async () => {
+    const started = Date.now();
+    const r = await run({ urls: [`${base}/busy`, `${base}/`], devices: ['desktop'], timeoutSecs: 10 }, { ALLOW_PRIVATE_HOSTS: '1' });
+    assert.equal(r.code, 0, r.out);
+    assert.match(r.rows[0].error, /Time limit/);
+    assert.equal(r.rows[1].ok, true);
+    assert.ok(Date.now() - started < 35000);
 });

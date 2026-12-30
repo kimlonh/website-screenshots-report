@@ -11,7 +11,7 @@ await Actor.init();
 let failure;
 try {
     const input = await Actor.getInput();
-    const { urls = [], fullPage = true, format = 'jpeg', hideCookieBanners = true, createPdfReport = true, waitMs = 0, timeoutSecs = 45 } = input;
+    const { urls = [], fullPage = true, format = 'jpeg', hideCookieBanners = true, createPdfReport = true, waitMs = 0, timeoutSecs = 30 } = input;
     const devices = [...new Set(input.devices?.length ? input.devices : ['desktop', 'mobile'])];
     const unknown = devices.filter((d) => !DEVICES[d]);
     if (unknown.length) throw new Error(`Unknown device: ${unknown.join(', ')}. Use ${Object.keys(DEVICES).join(', ')}.`);
@@ -36,7 +36,8 @@ try {
         }
     }
 
-    const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+    const launch = () => chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
+    let browser = await launch();
     const reportShots = [];
     let reportBytes = 0;
     let done = 0;
@@ -44,13 +45,21 @@ try {
     try {
         for (const [index, { url, device }] of jobs.entries()) {
             const capturedAt = new Date().toISOString();
+            const startedAt = Date.now();
+            const limitMs = Math.min(timeoutSecs, 30) * 1000; // Covers both attempts.
             let shot;
             for (let attempt = 1; attempt <= 2 && !shot; attempt += 1) {
                 try {
-                    shot = await capture(browser, { url, device, fullPage, format, hideCookieBanners, waitMs, timeoutMs: timeoutSecs * 1000, hostAllowed });
+                    shot = await capture(browser, { url, device, fullPage, format, hideCookieBanners, waitMs, timeoutMs: startedAt + limitMs - Date.now(), hostAllowed });
                 } catch (error) {
                     const message = error.message.split('\n')[0];
-                    const permanent = /HTTP 4\d\d|private address|ERR_NAME_NOT_RESOLVED/.test(message);
+                    const permanent = error.timedOut || /HTTP 4\d\d|private address|ERR_NAME_NOT_RESOLVED/.test(message)
+                        || Date.now() - startedAt > limitMs / 2; // A slow page is not tried twice.
+                    if (error.browserStuck || !browser.isConnected()) {
+                        await Promise.race([browser.close().catch(() => {}), new Promise((r) => { setTimeout(r, 3000).unref(); })]);
+                        browser = await launch();
+                    }
+                    if (attempt === 1 && !permanent) log.info(`Trying again: ${url} (${device}): ${message}`);
                     if (attempt === 2 || permanent) {
                         failed += 1;
                         log.warning(`Failed: ${url} (${device}): ${message}`);
@@ -61,6 +70,7 @@ try {
             }
             if (!shot) continue;
 
+            log.info(`Done: ${url} (${device}) in ${Date.now() - startedAt} ms`);
             const { buffer, ...meta } = shot;
             const host = new URL(url).hostname.replace(/[^a-z0-9.-]/gi, '-').slice(0, 80);
             const key = `${String(index + 1).padStart(4, '0')}-${host}-${device}.${format === 'jpeg' ? 'jpg' : 'png'}`;
