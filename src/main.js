@@ -33,8 +33,8 @@ try {
             if (wholeSite) {
                 const found = await findPages(start, { max: maxPagesPerSite, hostAllowed });
                 pages = found.pages;
-                log.info(`${start}: ${pages.length} pages to capture`, { source: found.source });
-                if (found.source === 'none') log.warning(`No sitemap or links found on ${start}. Only this page is captured.`);
+                log.info(`${start}: ${pages.length} pages to capture`, { linkedFromStartPage: found.linked });
+                if (pages.length === 1 && maxPagesPerSite > 1) log.warning(`No sitemap or links found on ${start}. Only this page is captured.`);
             }
             for (const url of pages) {
                 if (seen.has(url)) continue;

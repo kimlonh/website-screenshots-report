@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, writeFile, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { parseRobots } from '../src/sitemap.js';
+import { findPages, parseRobots } from '../src/sitemap.js';
 import { createHostGuard, isPrivateIp, normalizeUrl } from '../src/net.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -41,7 +41,9 @@ test.before(async () => {
         if (req.url === '/long') { res.setHeader('content-type', 'text/html'); return res.end('<body style="margin:0;height:40000px;background:#eee">long'); }
         if (req.url === '/robots.txt') return res.end(`User-agent: x\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nSitemap: ${base}/index.xml`);
         if (req.url === '/index.xml') return res.end(`<sitemapindex><sitemap><loc>${base}/pages.xml</loc></sitemap></sitemapindex>`);
-        if (req.url === '/pages.xml') return res.end(`<urlset>${['/', '/p1?a=1&amp;b=2', '/private/x', '/file.pdf', '/p2', '/p3'].map((p) => `<url><loc>${base}${p}</loc></url>`).join('')}<url><loc>https://other.test/</loc></url></urlset>`);
+        if (req.url === '/pages.xml') return res.end(`<urlset>${['/', '/p1?a=1&amp;b=2', '/private/x', '/file.pdf', '/deep/er/p4', '/p2', '/p3'].map((p) => `<url><loc>${base}${p}</loc></url>`).join('')}<url><loc>https://other.test/</loc></url></urlset>`);
+        if (req.url === '/home') { res.statusCode = 302; res.setHeader('location', '/en'); return res.end(); }
+        if (req.url === '/en') return res.end(`<!-- <a href="/old"> --><a href="/login">in</a><a class=x href='/en#top'>top</a><a href="/shop/bread?ref=1">q</a><a href="/about/team/">team</a><a href="/private/z">no</a><a href="${base}/about/team#x">again</a><a href="mailto:a@b.c">m</a>`);
         if (req.url === '/busy') { res.setHeader('content-type', 'text/html'); return res.end('<p>busy<script>setTimeout(() => { for (;;); }, 200)</script>'); }
         res.setHeader('content-type', 'text/html; charset=utf-8');
         return res.end(HTML);
@@ -116,7 +118,7 @@ test('robots rules', () => {
 test('whole site: takes pages from the sitemap up to the limit, adds a cover', async () => {
     const r = await run({ urls: [`${base}/`], devices: ['mobile'], wholeSite: true, maxPagesPerSite: 3, reportTitle: 'Báo cáo Café', hideSelectors: ['h1', '!!bad', 'div'] }, { ALLOW_PRIVATE_HOSTS: '1' });
     assert.equal(r.code, 0, r.out);
-    assert.deepEqual(r.rows.map((x) => x.url), [`${base}/`, `${base}/p1?a=1&b=2`, `${base}/p2`]);
+    assert.deepEqual(r.rows.map((x) => x.url), [`${base}/`, `${base}/p2`, `${base}/p3`]);
     assert.ok(r.rows[0].height < 2000, 'the tall div is hidden');
     const pdf = await PDFDocument.load(await readFile(path.join(r.kv, r.files.find((f) => f.startsWith('REPORT')))));
     assert.equal(pdf.getPageCount(), 4);
@@ -128,4 +130,10 @@ test('whole site: refuses private addresses by default', async () => {
     const r = await run({ urls: [`${base}/`], devices: ['desktop'], wholeSite: true });
     assert.notEqual(r.code, 0);
     assert.equal(hits.length, before);
+});
+
+test('whole site: linked pages first, then short sitemap paths, weak pages last', async () => {
+    const list = async (max) => (await findPages(`${base}/home`, { max, hostAllowed: async () => true })).pages.map((u) => u.slice(base.length));
+    assert.deepEqual(await list(2), ['/home', '/about/team/']);
+    assert.deepEqual(await list(50), ['/home', '/about/team/', '/', '/p2', '/p3', '/deep/er/p4', '/login', '/shop/bread?ref=1', '/p1?a=1&b=2']);
 });

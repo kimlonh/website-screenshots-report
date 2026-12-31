@@ -75,39 +75,49 @@ export function parseRobots(text) {
     };
 }
 
+// Pages that say little about a site. They are used only when nothing better is left.
+const WEAK = /(?:^|\/)(?:log-?in|log-?out|sign-?in|sign-?up|sign-?out|register|cart|basket|checkout|account|password[-_]?reset|search|feed|rss)(?:\/|\.|$)/i;
+const depth = (url) => new URL(url).pathname.split('/').filter(Boolean).length;
+
 /**
  * Lists pages of the site that `start` belongs to, `start` first, up to `max`.
- * Uses the sitemap, or the links on the start page when there is no sitemap.
+ * Pages linked from the start page come first, in the order of the page. Then come sitemap pages, shortest path first.
  */
 export async function findPages(start, { max, hostAllowed, timeoutMs = 10000 }) {
     const signal = AbortSignal.timeout(timeoutMs);
     const get = (url) => getText(url, hostAllowed, signal).catch(() => null);
     const site = new URL(start);
-    const robots = parseRobots((await get(new URL('/robots.txt', site).href))?.text ?? '');
-    const pages = new Set([site.href]);
-    const add = (raw, base) => {
-        if (pages.size >= max || !URL.canParse(raw, base)) return;
+    const [robotsFile, home] = await Promise.all([get(new URL('/robots.txt', site).href), get(site.href)]);
+    const robots = parseRobots(robotsFile?.text ?? '');
+    const same = (href) => { const u = new URL(href); return `${bareHost(u)}${u.pathname.replace(/\/$/, '')}${u.search}`; };
+    // The start page can redirect, for example from / to /en. That address is the same page.
+    const seen = new Set([same(site.href), ...(home ? [same(home.url)] : [])]);
+    const good = [];
+    const weak = [];
+    const add = (raw, base, list = good) => {
+        if (!URL.canParse(raw, base)) return;
         const url = new URL(raw, base);
         url.hash = '';
         if (!['http:', 'https:'].includes(url.protocol) || url.username || bareHost(url) !== bareHost(site)) return;
-        if (NOT_PAGES.test(url.pathname) || !robots.allowed(url.pathname + url.search)) return;
-        pages.add(url.href);
+        if (NOT_PAGES.test(url.pathname) || !robots.allowed(url.pathname + url.search) || seen.has(same(url.href))) return;
+        seen.add(same(url.href));
+        (url.search || WEAK.test(url.pathname) ? weak : list).push(url.href);
     };
 
-    const queue = robots.sitemaps.length ? [...robots.sitemaps] : [new URL('/sitemap.xml', site).href];
-    let source = 'none';
-    for (let i = 0; i < queue.length && i < MAX_SITEMAPS && pages.size < max; i += 1) {
+    const html = home?.text.replace(/<!--[\s\S]*?-->/g, '') ?? '';
+    for (const m of html.matchAll(/<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) add(decode(m[1] ?? m[2]), home.url);
+    const linked = good.length;
+
+    const fromSitemap = [];
+    const queue = good.length + 1 >= max ? [] : robots.sitemaps.length ? [...robots.sitemaps] : [new URL('/sitemap.xml', site).href];
+    for (let i = 0; i < queue.length && i < MAX_SITEMAPS; i += 1) {
         const file = URL.canParse(queue[i], site) ? await get(new URL(queue[i], site).href) : null;
         if (!file) continue;
         const locs = [...file.text.matchAll(/<loc>\s*(?:<!\[CDATA\[)?\s*([^<\]]+?)\s*(?:\]\]>)?\s*<\/loc>/gi)].map((m) => decode(m[1]));
         if (/<sitemapindex/i.test(file.text)) queue.push(...locs);
-        else for (const loc of locs) add(loc, site);
-        if (pages.size > 1) source = 'sitemap';
+        else for (const loc of locs) add(loc, site, fromSitemap);
     }
-    if (source === 'none') {
-        const home = await get(site.href);
-        for (const m of home?.text.matchAll(/<a\s[^>]*?href\s*=\s*(?:"([^"]*)"|'([^']*)')/gi) ?? []) add(decode(m[1] ?? m[2]), home.url);
-        if (pages.size > 1) source = 'links';
-    }
-    return { pages: [...pages], source };
+    const byDepth = fromSitemap.map((url) => [depth(url), url]).sort((a, b) => a[0] - b[0]).map(([, url]) => url);
+    const pages = [site.href, ...good, ...byDepth, ...weak].slice(0, max);
+    return { pages, linked: Math.min(linked, max - 1) };
 }

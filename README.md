@@ -6,7 +6,7 @@ Website Screenshots takes full-page screenshots of a list of web pages, or of a 
 
 ## What can Website Screenshots do?
 
-- **Whole-site screenshots.** Give it one address. It finds the other pages in the sitemap, or in the links on that page.
+- **Whole-site screenshots.** Give it one address. It finds the other pages through the links on that page and the sitemap.
 - **Desktop, tablet and mobile screenshots** of every page in one run.
 - **One PDF report** with your title on the cover, a list of the pages, and one labelled screenshot per page after that.
 - **Clean images.** Common cookie banners are hidden, and you can hide other things, such as a chat button.
@@ -91,7 +91,7 @@ The PDF is saved in the key-value store as `REPORT.pdf`.
 
 ### Can I take a screenshot of a whole website?
 
-Yes. Turn on **Whole site**. If the site has a sitemap, the pages come from there, in the order the sitemap lists them.
+Yes. Turn on **Whole site**. Pages linked from the address you gave come first. If there is room left, pages from the sitemap follow, shortest addresses first. Login, cart and search pages come last.
 
 ### Can I choose which pages are captured?
 
