@@ -2,7 +2,7 @@
   "actorSpecification": 1,
   "name": "website-screenshots-report",
   "title": "Website Screenshots: Desktop + Mobile, with PDF Report",
-  "description": "Take full-page screenshots of any list of web pages on desktop, tablet and mobile, and get them all in one PDF report.",
+  "description": "Take full-page website screenshots on desktop, tablet and mobile, from a list of URLs or a whole site, and get one PDF report with your title to send to a client.",
   "version": "0.1",
   "buildTag": "latest",
   "input": "./input_schema.json",

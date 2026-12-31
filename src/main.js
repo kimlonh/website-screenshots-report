@@ -3,6 +3,7 @@ import { chromium } from 'playwright';
 import { capture, DEVICES } from './capture.js';
 import { createHostGuard, normalizeUrl } from './net.js';
 import { buildReport } from './report.js';
+import { findPages } from './sitemap.js';
 
 const REPORT_MAX_SHOTS = 100;
 const REPORT_MAX_BYTES = 150 * 1024 * 1024;
@@ -11,7 +12,8 @@ await Actor.init();
 let failure;
 try {
     const input = await Actor.getInput();
-    const { urls = [], fullPage = true, format = 'jpeg', hideCookieBanners = true, createPdfReport = true, waitMs = 0, timeoutSecs = 30 } = input;
+    const { urls = [], fullPage = true, format = 'jpeg', hideCookieBanners = true, createPdfReport = true, waitMs = 0, timeoutSecs = 30,
+        wholeSite = false, maxPagesPerSite = 10, reportTitle = '', hideSelectors = [] } = input;
     const devices = [...new Set(input.devices?.length ? input.devices : ['desktop', 'mobile'])];
     const unknown = devices.filter((d) => !DEVICES[d]);
     if (unknown.length) throw new Error(`Unknown device: ${unknown.join(', ')}. Use ${Object.keys(DEVICES).join(', ')}.`);
@@ -26,10 +28,19 @@ try {
     for (const raw of urls) {
         const text = typeof raw === 'string' ? raw : raw?.url;
         try {
-            const url = normalizeUrl(text);
-            if (seen.has(url)) continue;
-            seen.add(url);
-            for (const device of devices) jobs.push({ url, device });
+            const start = normalizeUrl(text);
+            let pages = [start];
+            if (wholeSite) {
+                const found = await findPages(start, { max: maxPagesPerSite, hostAllowed });
+                pages = found.pages;
+                log.info(`${start}: ${pages.length} pages to capture`, { source: found.source });
+                if (found.source === 'none') log.warning(`No sitemap or links found on ${start}. Only this page is captured.`);
+            }
+            for (const url of pages) {
+                if (seen.has(url)) continue;
+                seen.add(url);
+                for (const device of devices) jobs.push({ url, device });
+            }
         } catch (error) {
             failed += 1;
             await Actor.pushData({ url: String(text ?? ''), ok: false, error: error.message });
@@ -50,7 +61,7 @@ try {
             let shot;
             for (let attempt = 1; attempt <= 2 && !shot; attempt += 1) {
                 try {
-                    shot = await capture(browser, { url, device, fullPage, format, hideCookieBanners, waitMs, timeoutMs: startedAt + limitMs - Date.now(), hostAllowed });
+                    shot = await capture(browser, { url, device, fullPage, format, hideCookieBanners, hideSelectors, waitMs, timeoutMs: startedAt + limitMs - Date.now(), hostAllowed });
                 } catch (error) {
                     const message = error.message.split('\n')[0];
                     const permanent = error.timedOut || /HTTP 4\d\d|private address|ERR_NAME_NOT_RESOLVED/.test(message)
@@ -80,7 +91,7 @@ try {
             }, 'screenshot');
             done += 1;
             if (createPdfReport && reportShots.length < REPORT_MAX_SHOTS && reportBytes + buffer.length <= REPORT_MAX_BYTES) {
-                reportShots.push({ url, device, capturedAt, buffer });
+                reportShots.push({ url, device, title: meta.title, capturedAt, buffer });
                 reportBytes += buffer.length;
             }
             await Actor.setStatusMessage(`${done} of ${jobs.length} screenshots done, ${failed} failed`);
@@ -91,7 +102,7 @@ try {
     }
 
     if (createPdfReport && reportShots.length) {
-        await store.setValue('REPORT.pdf', await buildReport(reportShots, format), { contentType: 'application/pdf' });
+        await store.setValue('REPORT.pdf', await buildReport(reportShots, format, reportTitle), { contentType: 'application/pdf' });
         if (reportShots.length < done) log.warning(`The PDF report holds the first ${reportShots.length} of ${done} screenshots.`);
     }
     const summary = { screenshots: done, failed, inReport: reportShots.length, budgetReached };

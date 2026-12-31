@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, writeFile, readdir, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
+import { parseRobots } from '../src/sitemap.js';
 import { createHostGuard, isPrivateIp, normalizeUrl } from '../src/net.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -38,6 +39,9 @@ test.before(async () => {
         if (req.url === '/i.svg') { res.setHeader('content-type', 'image/svg+xml'); return res.end('<svg xmlns="http://www.w3.org/2000/svg"><rect width="200" height="100" fill="green"/></svg>'); }
         if (req.url === '/missing') { res.statusCode = 404; return res.end('no'); }
         if (req.url === '/long') { res.setHeader('content-type', 'text/html'); return res.end('<body style="margin:0;height:40000px;background:#eee">long'); }
+        if (req.url === '/robots.txt') return res.end(`User-agent: x\nDisallow: /\n\nUser-agent: *\nDisallow: /private\nSitemap: ${base}/index.xml`);
+        if (req.url === '/index.xml') return res.end(`<sitemapindex><sitemap><loc>${base}/pages.xml</loc></sitemap></sitemapindex>`);
+        if (req.url === '/pages.xml') return res.end(`<urlset>${['/', '/p1?a=1&amp;b=2', '/private/x', '/file.pdf', '/p2', '/p3'].map((p) => `<url><loc>${base}${p}</loc></url>`).join('')}<url><loc>https://other.test/</loc></url></urlset>`);
         if (req.url === '/busy') { res.setHeader('content-type', 'text/html'); return res.end('<p>busy<script>setTimeout(() => { for (;;); }, 200)</script>'); }
         res.setHeader('content-type', 'text/html; charset=utf-8');
         return res.end(HTML);
@@ -101,4 +105,27 @@ test('a page that blocks the browser hits the time limit and the next page still
     assert.match(r.rows[0].error, /Time limit/);
     assert.equal(r.rows[1].ok, true);
     assert.ok(Date.now() - started < 35000);
+});
+
+test('robots rules', () => {
+    const r = parseRobots('User-agent: bad\nDisallow: /\nUser-agent: a\nUser-agent: *\nDisallow: /a\nAllow: /a/ok\nDisallow: /*.php$ # note\nSitemap: https://x.test/s.xml');
+    assert.deepEqual(['/', '/a/1', '/a/ok', '/x.php', '/x.php5'].map(r.allowed), [true, false, true, false, true]);
+    assert.deepEqual(r.sitemaps, ['https://x.test/s.xml']);
+});
+
+test('whole site: takes pages from the sitemap up to the limit, adds a cover', async () => {
+    const r = await run({ urls: [`${base}/`], devices: ['mobile'], wholeSite: true, maxPagesPerSite: 3, reportTitle: 'Báo cáo Café', hideSelectors: ['h1', '!!bad', 'div'] }, { ALLOW_PRIVATE_HOSTS: '1' });
+    assert.equal(r.code, 0, r.out);
+    assert.deepEqual(r.rows.map((x) => x.url), [`${base}/`, `${base}/p1?a=1&b=2`, `${base}/p2`]);
+    assert.ok(r.rows[0].height < 2000, 'the tall div is hidden');
+    const pdf = await PDFDocument.load(await readFile(path.join(r.kv, r.files.find((f) => f.startsWith('REPORT')))));
+    assert.equal(pdf.getPageCount(), 4);
+    assert.equal(pdf.getTitle(), 'Báo cáo Café');
+});
+
+test('whole site: refuses private addresses by default', async () => {
+    const before = hits.length;
+    const r = await run({ urls: [`${base}/`], devices: ['desktop'], wholeSite: true });
+    assert.notEqual(r.code, 0);
+    assert.equal(hits.length, before);
 });

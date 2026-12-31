@@ -1,13 +1,17 @@
 {
-  "title": "Website screenshots",
+  "title": "Website Screenshots",
   "type": "object",
   "schemaVersion": 1,
   "properties": {
     "urls": { "title": "Web pages", "type": "array", "description": "Public web pages to capture, one per line.", "editor": "stringList", "items": { "type": "string" }, "minItems": 1, "maxItems": 1000, "prefill": ["https://example.com"] },
     "devices": { "title": "Devices", "type": "array", "description": "Each page is captured once per device.", "editor": "select", "uniqueItems": true, "items": { "type": "string", "enum": ["desktop", "tablet", "mobile"], "enumTitles": ["Desktop (1440 px)", "Tablet (820 px)", "Mobile (390 px)"] }, "default": ["desktop", "mobile"] },
+    "wholeSite": { "title": "Whole site", "type": "boolean", "description": "Also capture other pages of each website. They are found in its sitemap, or in the links on the page you gave. Pages that robots.txt closes to all robots are skipped.", "default": false },
+    "maxPagesPerSite": { "title": "Max pages per site", "type": "integer", "description": "Used only with Whole site. You pay for each page on each device, so 10 pages on 2 devices are 20 screenshots.", "minimum": 1, "maximum": 200, "default": 10 },
     "fullPage": { "title": "Full page", "type": "boolean", "description": "Capture the whole page, not only the first screen.", "default": true },
     "createPdfReport": { "title": "PDF report", "type": "boolean", "description": "Also save the screenshots (up to 100) in one PDF file.", "default": true },
+    "reportTitle": { "title": "PDF report title", "type": "string", "description": "For example a client or project name. Adds a cover page with this title and a list of the captured pages.", "editor": "textfield", "maxLength": 120 },
     "hideCookieBanners": { "title": "Hide cookie banners", "type": "boolean", "description": "Hide common cookie banners in the image. No button is clicked.", "default": true },
+    "hideSelectors": { "title": "Hide elements", "type": "array", "description": "CSS selectors of things to leave out of the image, such as a chat button: #chat-widget", "editor": "stringList", "items": { "type": "string" }, "maxItems": 50 },
     "format": { "title": "Image format", "type": "string", "description": "JPEG files are smaller. PNG is lossless.", "editor": "select", "enum": ["jpeg", "png"], "default": "jpeg" },
     "waitMs": { "title": "Extra wait (ms)", "type": "integer", "description": "Wait this long after the page has loaded.", "minimum": 0, "maximum": 10000, "default": 0 },
     "timeoutSecs": { "title": "Time limit per screenshot (seconds)", "type": "integer", "description": "Give up on a screenshot after this long, whatever the page is doing.", "minimum": 10, "maximum": 30, "default": 30 }

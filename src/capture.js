@@ -50,7 +50,7 @@ async function hideBelow(page, limit) {
     }, limit);
 }
 
-async function captureInContext(context, preset, { url, fullPage, format, hideCookieBanners, waitMs, timeoutMs, hostAllowed }) {
+async function captureInContext(context, preset, { url, fullPage, format, hideCookieBanners, hideSelectors = [], waitMs, timeoutMs, hostAllowed }) {
     const deadline = Date.now() + timeoutMs;
     const left = (max = Infinity) => Math.max(1, Math.min(max, deadline - Date.now()));
     await context.route('**/*', async (route) => {
@@ -77,6 +77,16 @@ async function captureInContext(context, preset, { url, fullPage, format, hideCo
 
     await page.waitForLoadState('networkidle', { timeout: left(4000) }).catch(() => {});
     if (hideCookieBanners) await page.addStyleTag({ content: BANNER_CSS }).catch(() => {});
+    if (hideSelectors.length) {
+        // One bad selector must not stop the others.
+        await page.evaluate((list) => {
+            const sheet = document.createElement('style');
+            document.head.append(sheet);
+            for (const selector of list) {
+                try { sheet.sheet.insertRule(`${selector}{display:none!important}`); } catch { /* not a valid selector */ }
+            }
+        }, hideSelectors).catch(() => {});
+    }
     const { width, height: viewportHeight } = preset.viewport;
     const maxHeight = Math.floor(MAX_DEVICE_PX / preset.deviceScaleFactor);
     if (fullPage) await loadLazyContent(page, maxHeight);
